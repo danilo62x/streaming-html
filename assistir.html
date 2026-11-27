@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Assistir — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="consumer">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    const sp = new URLSearchParams(window.location.search);
+    const slug = sp.get('slug') || '';
+
+    window.renderPage = function () {
+      const t = UI.t;
+      const title = Catalog.getTitle(slug);
+      if (!title || title.status !== 'published') { window.location.href = 'browse.html'; return; }
+      document.title = title.name + ' — Streaming';
+
+      const progress = Watch.getProgress(title.slug);
+      const epId = sp.get('ep') || (progress && progress.episodeId);
+      const found = epId ? Data.findEpisode(title, epId) : undefined;
+      const episode = (found && found.episode) || Data.firstEpisode(title);
+      const season = found && found.season;
+      const isSeries = title.type === 'series';
+
+      // seed continue-watching on first open
+      if (!progress) Watch.setProgress(title.slug, 8, episode && episode.id);
+
+      const subtitle = isSeries && episode && season
+        ? t('player.season', { season: season.number }) + ' · ' + t('player.episode', { episode: episode.number }) + ' · ' + episode.title
+        : title.tagline;
+      const durationSeconds = ((episode && episode.duration) || title.runtime || 90) * 60;
+
+      const upNextEpisodes = isSeries && season
+        ? season.episodes.filter(function (e) { return !episode || e.number > episode.number; }).slice(0, 4)
+        : [];
+      const related = Query.relatedTitles(title.slug, 6);
+
+      let upNext = '';
+      if (upNextEpisodes.length > 0 || related.length > 0) {
+        const inner = upNextEpisodes.length > 0
+          ? '<div class="space-y-2">' + upNextEpisodes.map(function (ep) { return UI.episodeRow(ep, title.slug); }).join('') + '</div>'
+          : '<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">' + related.map(function (r) { return UI.titleCard(r); }).join('') + '</div>';
+        upNext = '<section class="mt-10"><h2 class="mb-3 text-lg font-bold">' + t('player.upNext') + '</h2>' + inner + '</section>';
+      }
+
+      const epLine = isSeries && episode
+        ? '<p class="mt-1 text-sm text-white/60">' + t('titleDetail.season', { number: (season && season.number) || 1 }) + ' · ' + episode.number + '. ' + episode.title + ' · ' + UI.fmtDuration(episode.duration) + '</p>'
+        : '';
+
+      const body =
+        '<a href="titulo.html?slug=' + title.slug + '" class="mb-4 inline-flex items-center gap-1.5 text-sm text-white/60 transition hover:text-white">' + UI.icon('chevron-left', { size: 16 }) + ' ' + t('player.back') + '</a>' +
+        UI.videoPlayerMock({ poster: title.backdrop, title: title.name, subtitle: subtitle, durationSeconds: durationSeconds, initialProgress: (progress && progress.progress) || 0 }) +
+        '<div class="mt-5"><h1 class="text-xl font-bold sm:text-2xl">' + title.name + '</h1>' + epLine +
+        '<p class="mt-3 max-w-3xl text-sm text-white/75">' + ((episode && episode.synopsis) || title.synopsis) + '</p></div>' +
+        upNext;
+
+      document.getElementById('tx-main').innerHTML =
+        '<div class="min-h-screen bg-gray-950 pb-16 pt-20 text-white"><div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">' + body + '</div></div>';
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

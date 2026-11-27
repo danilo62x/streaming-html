@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Conteúdo — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="app" data-guard="true">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    const MATURITIES = ['L', '10', '12', '14', '16', '18'];
+    let tablePage = 1;
+    let editingSlug = null;
+
+    function rowName(tt) {
+      return '<div class="flex items-center gap-3"><img src="' + tt.poster + '" alt="" class="h-12 w-9 rounded object-cover"/><div><p class="font-medium text-heading">' + tt.name + '</p><p class="text-xs text-muted">' + tt.director + '</p></div></div>';
+    }
+    function rowActions(tt) {
+      const t = UI.t, published = tt.status === 'published';
+      return '<div class="flex items-center gap-1">' +
+        '<button type="button" data-publish="' + tt.slug + '" title="' + (published ? t('content.unpublish') : t('content.publish')) + '" class="rounded-lg p-1.5 text-muted hover:bg-gray-100 hover:text-success-600 dark:hover:bg-gray-800">' + UI.icon(published ? 'eye-off' : 'eye', { size: 16 }) + '</button>' +
+        '<button type="button" data-edit="' + tt.slug + '" title="' + t('common.edit') + '" class="rounded-lg p-1.5 text-muted hover:bg-gray-100 hover:text-brand-600 dark:hover:bg-gray-800">' + UI.icon('edit', { size: 16 }) + '</button>' +
+        '<button type="button" data-remove="' + tt.slug + '" title="' + t('common.delete') + '" class="rounded-lg p-1.5 text-muted hover:bg-gray-100 hover:text-error-600 dark:hover:bg-gray-800">' + UI.icon('trash', { size: 16 }) + '</button></div>';
+    }
+
+    function renderTable() {
+      const t = UI.t;
+      const columns = [
+        { header: t('content.colName'), cell: rowName },
+        { header: t('content.colType'), cell: function (tt) { return UI.badge(tt.type === 'series' ? t('common.series') : t('common.movie'), 'gray', { icon: tt.type === 'series' ? 'tv' : 'film' }); } },
+        { header: t('content.colGenre'), cell: function (tt) { return '<span class="text-sm text-body">' + tt.genres.map(function (g) { return t('genres.' + UI.genreKey(g)); }).slice(0, 2).join(', ') + '</span>'; } },
+        { header: t('content.colYear'), cell: function (tt) { return '<span class="text-sm text-body">' + tt.year + '</span>'; } },
+        { header: t('content.colRating'), cell: function (tt) { return '<span class="inline-flex items-center gap-1 font-medium text-warning-600">' + UI.icon('star', { size: 13, className: 'fill-current' }) + ' ' + UI.fmtRating(tt.rating) + '</span>'; } },
+        { header: t('content.colStatus'), cell: function (tt) { return UI.badge(tt.status === 'published' ? t('common.published') : t('common.draft'), tt.status === 'published' ? 'success' : 'gray', { dot: true }); } },
+        { header: t('content.colActions'), cell: rowActions },
+      ];
+      const wrap = document.getElementById('tx-table');
+      if (wrap) wrap.innerHTML = UI.dataTable({ columns: columns, rows: Catalog.getTitles(), pageSize: 10, page: tablePage });
+    }
+
+    window.onPageChange = function (p) { tablePage = p; renderTable(); };
+
+    function formField(label, name, type, value, step) {
+      return '<div class="space-y-1.5"><label class="block text-sm font-medium text-heading">' + label + '</label>' +
+        '<input data-f="' + name + '" type="' + type + '" ' + (step ? 'step="' + step + '"' : '') + ' value="' + (value != null ? String(value).replace(/"/g, '&quot;') + '' : '') + '" class="focus-ring w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body"/></div>';
+    }
+    function selectField(label, name, value, opts) {
+      const options = opts.map(function (o) { return '<option value="' + o.v + '" ' + (String(value) === String(o.v) ? 'selected' : '') + '>' + o.l + '</option>'; }).join('');
+      return '<div class="space-y-1.5"><label class="block text-sm font-medium text-heading">' + label + '</label>' +
+        '<select data-f="' + name + '" class="focus-ring w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body">' + options + '</select></div>';
+    }
+
+    function modalBody(editing) {
+      const t = UI.t, e = editing || {};
+      return '<form data-title-form class="space-y-4">' +
+        formField(t('content.form.name'), 'name', 'text', e.name || '') +
+        '<div class="grid gap-4 sm:grid-cols-2">' +
+        selectField(t('content.form.type'), 'type', e.type || 'movie', [{ v: 'movie', l: t('common.movie') }, { v: 'series', l: t('common.series') }]) +
+        formField(t('content.form.genres'), 'genres', 'text', (e.genres || []).join(', ')) +
+        '</div>' +
+        '<div class="grid gap-4 sm:grid-cols-3">' +
+        formField(t('content.form.year'), 'year', 'number', e.year || new Date().getFullYear()) +
+        selectField(t('content.form.maturity'), 'maturity', e.maturity || '14', MATURITIES.map(function (m) { return { v: m, l: m }; })) +
+        formField(t('content.form.rating'), 'rating', 'number', e.rating != null ? e.rating : 7.5, '0.1') +
+        '</div>' +
+        '<div data-runtime-wrap class="' + ((e.type || 'movie') === 'movie' ? '' : 'hidden') + '">' + formField(t('content.form.runtime'), 'runtime', 'number', e.runtime || 100) + '</div>' +
+        formField(t('content.form.tagline'), 'tagline', 'text', e.tagline || '') +
+        '<div class="space-y-1.5"><label class="block text-sm font-medium text-heading">' + t('content.form.synopsis') + '</label><textarea data-f="synopsis" rows="3" class="focus-ring w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body">' + (e.synopsis || '') + '</textarea></div>' +
+        selectField(t('content.form.status'), 'status', e.status || 'draft', [{ v: 'draft', l: t('common.draft') }, { v: 'published', l: t('common.published') }]) +
+        '<div class="flex justify-end gap-2 border-t border-themed pt-4">' +
+        '<button type="button" data-modal-close class="h-10 rounded-lg border border-themed px-4 text-sm font-medium text-body hover:bg-gray-50 dark:hover:bg-gray-800">' + t('common.cancel') + '</button>' +
+        '<button type="submit" class="h-10 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600">' + (editing ? t('common.save') : t('common.create')) + '</button>' +
+        '</div></form>';
+    }
+
+    function openTitleModal(editing) {
+      const t = UI.t;
+      editingSlug = editing ? editing.slug : null;
+      const host = document.getElementById('tx-modal-host');
+      host.innerHTML = UI.modal('tx-title-modal', { title: editing ? t('content.editTitle') : t('content.createTitle'), size: 'lg', body: modalBody(editing) });
+      UI.openModal('tx-title-modal');
+    }
+
+    window.renderPage = function () {
+      const t = UI.t;
+      document.getElementById('page').innerHTML =
+        '<header class="flex flex-wrap items-center justify-between gap-4"><div><h1 class="text-2xl font-bold text-heading">' + t('content.title') + '</h1><p class="mt-1 text-sm text-muted">' + t('content.subtitle') + '</p></div>' +
+        '<button type="button" data-new-title class="flex h-11 items-center gap-2 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white transition hover:bg-brand-600">' + UI.icon('plus', { size: 18 }) + ' ' + t('content.newTitle') + '</button></header>' +
+        '<div class="mt-6" id="tx-table"></div>' +
+        '<div id="tx-modal-host"></div>';
+      renderTable();
+    };
+
+    document.addEventListener('click', function (e) {
+      const t = UI.t;
+      if (e.target.closest('[data-new-title]')) { openTitleModal(null); return; }
+      const ed = e.target.closest('[data-edit]');
+      if (ed) { openTitleModal(Catalog.getTitle(ed.getAttribute('data-edit'))); return; }
+      const pub = e.target.closest('[data-publish]');
+      if (pub) {
+        const tt = Catalog.getTitle(pub.getAttribute('data-publish'));
+        const published = tt.status === 'published';
+        Catalog.publish(tt.slug, !published);
+        UIState.notifySuccess(t(published ? 'content.unpublishedToast' : 'content.publishedToast'));
+        renderTable();
+        return;
+      }
+      const rm = e.target.closest('[data-remove]');
+      if (rm) {
+        if (confirm(t('content.confirmDelete'))) { Catalog.removeTitle(rm.getAttribute('data-remove')); UIState.notifySuccess(t('content.removed')); renderTable(); }
+      }
+    });
+
+    document.addEventListener('change', function (e) {
+      const typeSel = e.target.closest('[data-f="type"]');
+      if (typeSel) {
+        const wrap = document.querySelector('[data-runtime-wrap]');
+        if (wrap) wrap.classList.toggle('hidden', typeSel.value !== 'movie');
+      }
+    });
+
+    document.addEventListener('submit', function (e) {
+      const form = e.target.closest('[data-title-form]');
+      if (!form) return;
+      e.preventDefault();
+      const t = UI.t;
+      const g = function (n) { const el = form.querySelector('[data-f="' + n + '"]'); return el ? el.value : ''; };
+      if (!g('name').trim() || !g('synopsis').trim()) { UIState.notifyError(t('auth.required')); return; }
+      const input = {
+        name: g('name').trim(),
+        type: g('type'),
+        genres: g('genres').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
+        year: Number(g('year')),
+        maturity: g('maturity'),
+        rating: Number(g('rating')),
+        runtime: Number(g('runtime')),
+        synopsis: g('synopsis').trim(),
+        tagline: g('tagline').trim(),
+        status: g('status'),
+      };
+      if (editingSlug) {
+        Catalog.updateTitle(editingSlug, Object.assign({}, input, { runtime: input.type === 'movie' ? input.runtime : undefined }));
+        UIState.notifySuccess(t('content.updated'));
+      } else {
+        Catalog.addTitle(input);
+        UIState.notifySuccess(t('content.created'));
+      }
+      UI.closeModal('tx-title-modal');
+      renderTable();
+    });
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

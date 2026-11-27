@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Explorar — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="consumer">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    const PER_PAGE = 18;
+    const params = new URLSearchParams(window.location.search);
+    const state = {
+      query: params.get('q') || '',
+      genre: params.get('genre') || '',
+      type: params.get('type') || '',
+      sort: params.get('sort') || 'relevance',
+      page: 1,
+    };
+
+    function syncUrl() {
+      const u = new URLSearchParams();
+      if (state.query) u.set('q', state.query);
+      if (state.genre) u.set('genre', state.genre);
+      if (state.type) u.set('type', state.type);
+      if (state.sort && state.sort !== 'relevance') u.set('sort', state.sort);
+      const qs = u.toString();
+      history.replaceState(null, '', qs ? '?' + qs : window.location.pathname);
+    }
+
+    window.renderPage = function () {
+      const t = UI.t;
+      const filtered = Query.filterTitles(Catalog.getTitles(), {
+        query: state.query, genre: state.genre, type: state.type, publishedOnly: true,
+      });
+      const results = Query.sortTitles(filtered, state.sort);
+      const totalPages = Math.ceil(results.length / PER_PAGE);
+      if (state.page > totalPages) state.page = totalPages || 1;
+      const pageItems = Query.paginate(results, state.page, PER_PAGE);
+      const hasActive = Boolean(state.query || state.genre || state.type || state.sort !== 'relevance');
+
+      const grid = pageItems.length === 0
+        ? '<div class="rounded-2xl border border-white/10 bg-white/[0.02]">' + UI.emptyState({ icon: 'film', title: t('browse.emptyTitle'), description: t('browse.emptyDesc') }) + '</div>'
+        : '<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">' + pageItems.map((tt) => UI.titleCard(tt)).join('') + '</div>';
+
+      const body =
+        '<header class="mb-6"><h1 class="text-2xl font-bold sm:text-3xl">' + t('browse.title') + '</h1><p class="mt-1 text-sm text-white/60">' + t('browse.subtitle') + '</p></header>' +
+        '<div class="mb-5 max-w-md"><div class="relative"><span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50">' + UI.icon('search', { size: 18 }) + '</span>' +
+        '<input data-browse-search value="' + state.query.replace(/"/g, '&quot;') + '" placeholder="' + t('common.searchPlaceholder') + '" class="h-11 w-full rounded-full border border-white/15 bg-white/5 pl-11 pr-4 text-sm text-white placeholder:text-white/40 outline-none focus:border-brand-400"/></div></div>' +
+        UI.filterBar({ genre: state.genre, type: state.type, sort: state.sort, hasActive: hasActive }) +
+        '<p class="mt-6 text-sm text-white/50">' + t('browse.results', { count: results.length }) + '</p>' +
+        grid +
+        (totalPages > 1 ? '<div class="mt-10">' + UI.pagination(state.page, totalPages) + '</div>' : '');
+
+      document.getElementById('tx-main').innerHTML =
+        '<div class="bg-gray-950 pb-16 pt-24 text-white"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">' + body + '</div></div>';
+    };
+
+    window.onPageChange = function (p) { state.page = p; renderPage(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+    document.addEventListener('click', function (e) {
+      const g = e.target.closest('[data-filter-genre]');
+      if (g) { state.genre = g.getAttribute('data-filter-genre'); state.page = 1; syncUrl(); renderPage(); return; }
+      const ty = e.target.closest('[data-filter-type]');
+      if (ty) { state.type = ty.getAttribute('data-filter-type'); state.page = 1; syncUrl(); renderPage(); return; }
+      if (e.target.closest('[data-filter-clear]')) {
+        state.query = ''; state.genre = ''; state.type = ''; state.sort = 'relevance'; state.page = 1;
+        syncUrl(); renderPage();
+      }
+    });
+    document.addEventListener('change', function (e) {
+      const s = e.target.closest('[data-filter-sort]');
+      if (s) { state.sort = s.value; state.page = 1; syncUrl(); renderPage(); }
+    });
+    document.addEventListener('input', function (e) {
+      const s = e.target.closest('[data-browse-search]');
+      if (s) { state.query = s.value; state.page = 1; syncUrl();
+        clearTimeout(window.__bdeb);
+        window.__bdeb = setTimeout(function () {
+          renderPage();
+          const inp = document.querySelector('[data-browse-search]');
+          if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+        }, 250);
+      }
+    });
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

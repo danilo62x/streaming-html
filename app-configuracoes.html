@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Configurações — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="app" data-guard="true">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    const settings = {
+      autoplay: true,
+      maturityFilter: false,
+      platformName: 'Streamly',
+      supportEmail: 'suporte@streamly.com',
+      notifNewTitles: true,
+      notifBilling: true,
+      notifDigest: false,
+    };
+    let activeTab = 0;
+    let tabsModel = [];
+
+    function inputCls() { return 'focus-ring w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body'; }
+    function field(label, inner) {
+      return '<div class="space-y-1.5"><label class="block text-sm font-medium text-heading">' + label + '</label>' + inner + '</div>';
+    }
+    function toggleRow(title, desc, key, checked) {
+      return '<div class="flex items-start justify-between gap-4 rounded-xl border border-themed p-4"><div><p class="text-sm font-medium text-heading">' + title + '</p><p class="mt-0.5 text-xs text-muted">' + desc + '</p></div>' +
+        UI.switchToggle(checked, 'data-toggle="' + key + '"') + '</div>';
+    }
+    function saveBtn() { return '<button type="button" data-save class="h-11 rounded-lg bg-brand-500 px-6 text-sm font-semibold text-white transition hover:bg-brand-600">' + UI.t('common.save') + '</button>'; }
+
+    function buildTabs() {
+      const t = UI.t, user = Auth.getUser() || {};
+      return [
+        { label: t('settings.tabProfile'), icon: 'user', render: function () {
+          return '<div class="max-w-lg space-y-5">' +
+            '<div class="flex items-center gap-4">' + UI.avatar(user.avatar, user.name, 'xl') + '<div><p class="font-medium text-heading">' + (user.name || '') + '</p><p class="text-sm text-muted">' + (user.role || '') + '</p></div></div>' +
+            field(t('settings.name'), '<input data-profile="name" class="' + inputCls() + '" value="' + (user.name || '') + '"/>') +
+            field(t('settings.email'), '<input data-profile="email" type="email" class="' + inputCls() + '" value="' + (user.email || '') + '"/>') +
+            saveBtn() + '</div>';
+        }},
+        { label: t('settings.tabPlatform'), icon: 'settings', render: function () {
+          const langs = (I18n.LANGUAGES || []).map(function (l) { return '<option value="' + l.code + '" ' + (l.code === UI.lang() ? 'selected' : '') + '>' + l.label + '</option>'; }).join('');
+          return '<div class="max-w-lg space-y-5">' +
+            field(t('settings.platformName'), '<input data-setting="platformName" class="' + inputCls() + '" value="' + settings.platformName + '"/>') +
+            field(t('settings.supportEmail'), '<input data-setting="supportEmail" type="email" class="' + inputCls() + '" value="' + settings.supportEmail + '"/>') +
+            field(t('settings.language'), '<select data-lang-select class="' + inputCls() + '">' + langs + '</select>') +
+            toggleRow(t('settings.darkMode'), t('settings.darkModeDesc'), 'darkMode', UIState.get().darkMode) +
+            toggleRow(t('settings.autoplay'), t('settings.autoplayDesc'), 'autoplay', settings.autoplay) +
+            toggleRow(t('settings.maturityFilter'), t('settings.maturityFilterDesc'), 'maturityFilter', settings.maturityFilter) +
+            saveBtn() + '</div>';
+        }},
+        { label: t('settings.tabNotifications'), icon: 'bell', render: function () {
+          return '<div class="max-w-lg space-y-5">' +
+            toggleRow(t('settings.notifyNewTitles'), t('settings.notifyNewTitlesDesc'), 'notifNewTitles', settings.notifNewTitles) +
+            toggleRow(t('settings.notifyBilling'), t('settings.notifyBillingDesc'), 'notifBilling', settings.notifBilling) +
+            toggleRow(t('settings.notifyDigest'), t('settings.notifyDigestDesc'), 'notifDigest', settings.notifDigest) +
+            saveBtn() + '</div>';
+        }},
+      ];
+    }
+
+    function renderPanel(wrap, idx) {
+      const panel = wrap.querySelector('[data-tab-panel]');
+      if (panel && tabsModel[idx]) panel.innerHTML = tabsModel[idx].render();
+    }
+
+    window.onTabChange = function (idx, wrap) {
+      activeTab = idx;
+      wrap.querySelectorAll('[data-tab]').forEach(function (b, i) {
+        const active = i === idx;
+        b.className = 'flex items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 text-sm font-medium transition ' +
+          (active ? 'border-brand-500 text-brand-600 dark:text-brand-400' : 'border-transparent text-muted hover:text-heading');
+      });
+      renderPanel(wrap, idx);
+    };
+
+    window.renderPage = function () {
+      const t = UI.t;
+      tabsModel = buildTabs();
+      document.getElementById('page').innerHTML =
+        '<header><h1 class="text-2xl font-bold text-heading">' + t('settings.title') + '</h1><p class="mt-1 text-sm text-muted">' + t('settings.subtitle') + '</p></header>' +
+        '<div class="mt-6 surface-card rounded-2xl border p-5" id="tx-settings-tabs">' + UI.tabs(tabsModel.map(function (x) { return { label: x.label, icon: x.icon }; }), activeTab) + '</div>';
+      const wrap = document.querySelector('#tx-settings-tabs [data-tabs]');
+      if (wrap) renderPanel(wrap, activeTab);
+    };
+
+    document.addEventListener('click', function (e) {
+      const t = UI.t;
+      const toggle = e.target.closest('[data-toggle]');
+      if (toggle) {
+        const key = toggle.getAttribute('data-toggle');
+        const next = toggle.getAttribute('aria-checked') !== 'true';
+        if (key === 'darkMode') { UIState.setDarkMode(next); }
+        else settings[key] = next;
+        const wrap = document.querySelector('#tx-settings-tabs [data-tabs]');
+        if (wrap) renderPanel(wrap, activeTab);
+        return;
+      }
+      if (e.target.closest('[data-save]')) {
+        const nameEl = document.querySelector('[data-profile="name"]');
+        const emailEl = document.querySelector('[data-profile="email"]');
+        if (nameEl || emailEl) Auth.updateProfile({ name: nameEl ? nameEl.value : undefined, email: emailEl ? emailEl.value : undefined });
+        const pn = document.querySelector('[data-setting="platformName"]'); if (pn) settings.platformName = pn.value;
+        const se = document.querySelector('[data-setting="supportEmail"]'); if (se) settings.supportEmail = se.value;
+        UIState.notifySuccess(t('settings.saved'));
+      }
+    });
+
+    document.addEventListener('change', function (e) {
+      const sel = e.target.closest('[data-lang-select]');
+      if (sel && I18n) I18n.setLang(sel.value);
+    });
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

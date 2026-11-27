@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Audiência — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.1/dist/apexcharts.min.js"></script>
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="app" data-guard="true">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    let charts = [];
+
+    window.renderPage = function () {
+      const t = UI.t;
+      document.getElementById('page').innerHTML =
+        '<header><h1 class="text-2xl font-bold text-heading">' + t('audience.title') + '</h1><p class="mt-1 text-sm text-muted">' + t('audience.subtitle') + '</p></header>' +
+        '<div class="mt-6 surface-card rounded-2xl border p-5"><h3 class="text-base font-semibold text-heading">' + t('audience.retentionTitle') + '</h3><p class="mb-2 text-sm text-muted">' + t('audience.retentionSubtitle') + '</p><div id="chart-retention"></div></div>' +
+        '<div class="mt-4 grid gap-4 lg:grid-cols-3">' +
+        '<div class="surface-card rounded-2xl border p-5 lg:col-span-2"><h3 class="text-base font-semibold text-heading">' + t('audience.hoursTitle') + '</h3><p class="mb-2 text-sm text-muted">' + t('audience.hoursSubtitle') + '</p><div id="chart-hours"></div></div>' +
+        '<div class="surface-card rounded-2xl border p-5"><h3 class="text-base font-semibold text-heading">' + t('audience.devicesTitle') + '</h3><p class="mb-2 text-sm text-muted">' + t('audience.devicesSubtitle') + '</p><div id="chart-devices"></div></div></div>';
+      renderCharts();
+    };
+
+    function renderCharts() {
+      if (typeof ApexCharts === 'undefined') return;
+      charts.forEach(function (c) { c.destroy(); });
+      charts = [];
+      const t = UI.t;
+      const dark = UIState.get().darkMode;
+      const baseText = dark ? '#98a2b3' : '#667085';
+      const grid = dark ? '#1f2937' : '#e4e7ec';
+      const common = {
+        chart: { fontFamily: 'Outfit, sans-serif', toolbar: { show: false }, foreColor: baseText },
+        grid: { borderColor: grid, strokeDashArray: 3 },
+        dataLabels: { enabled: false },
+        tooltip: { theme: dark ? 'dark' : 'light' },
+        colors: ['#465fff'],
+      };
+      const views = Query.viewsSeries();
+
+      const rEl = document.getElementById('chart-retention');
+      if (rEl) {
+        const c = new ApexCharts(rEl, Object.assign({}, common, {
+          chart: Object.assign({}, common.chart, { type: 'line', height: 320 }),
+          series: [{ name: t('audience.retentionTitle'), data: Data.retentionSeries }],
+          xaxis: { categories: Data.retentionSeries.map(function (_, i) { return t('audience.minute', { n: i * 10 }); }) },
+          yaxis: { max: 100, labels: { formatter: function (v) { return Math.round(v) + '%'; } } },
+          stroke: { curve: 'smooth', width: 3 },
+          markers: { size: 4 },
+        }));
+        c.render(); charts.push(c);
+      }
+      const hEl = document.getElementById('chart-hours');
+      if (hEl) {
+        const c = new ApexCharts(hEl, Object.assign({}, common, {
+          chart: Object.assign({}, common.chart, { type: 'bar', height: 320 }),
+          series: [{ name: t('dashboard.hours'), data: views.map(function (v) { return v.hours; }) }],
+          xaxis: { categories: views.map(function (v) { return v.label; }) },
+          plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+        }));
+        c.render(); charts.push(c);
+      }
+      const dEl = document.getElementById('chart-devices');
+      if (dEl) {
+        const c = new ApexCharts(dEl, Object.assign({}, common, {
+          chart: Object.assign({}, common.chart, { type: 'donut', height: 320 }),
+          series: Data.deviceShare.map(function (d) { return d.value; }),
+          labels: Data.deviceShare.map(function (d) { return t('audience.devices.' + d.device); }),
+          legend: { position: 'bottom' },
+          plotOptions: { pie: { donut: { size: '62%' } } },
+          dataLabels: { enabled: true, formatter: function (val) { return Math.round(Number(val)) + '%'; } },
+          colors: ['#465fff', '#7592ff', '#9cb9ff', '#12b76a'],
+        }));
+        c.render(); charts.push(c);
+      }
+    }
+
+    window.onThemeChange = function () { setTimeout(renderCharts, 50); };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Streaming — Filmes & Séries</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="consumer">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const featured = Query.featuredTitle();
+      const trending = Query.trendingTitles();
+      const releases = Query.newReleases();
+      const rated = Query.topRated();
+      const continueTitles = Query.continueWatching();
+      const rows = Query.byGenreRows();
+
+      let html = '';
+      if (featured) html += UI.heroBanner(featured);
+
+      html += '<div class="relative z-10 -mt-12 space-y-10">';
+      if (continueTitles.length > 0)
+        html += UI.contentRow({ title: t('home.continueWatching'), titles: continueTitles, showProgress: true });
+      html += UI.contentRow({ title: t('home.trending'), titles: trending, href: 'browse.html' });
+      html += UI.contentRow({ title: t('home.newReleases'), titles: releases, href: 'browse.html?sort=newest' });
+      html += UI.contentRow({ title: t('home.topRated'), titles: rated, href: 'browse.html?sort=rating' });
+      rows.forEach((row) => {
+        html += UI.contentRow({ title: t('genres.' + row.key), titles: row.titles, href: 'browse.html?genre=' + row.slug });
+      });
+      html += '</div>';
+
+      document.getElementById('tx-main').innerHTML = '<div class="bg-gray-950 pb-16">' + html + '</div>';
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

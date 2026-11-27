@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Dashboard — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.1/dist/apexcharts.min.js"></script>
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="app" data-guard="true">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    let charts = [];
+
+    window.renderPage = function () {
+      const t = UI.t;
+      const metrics = Query.metrics();
+      const top = Query.topTitles();
+      const recent = Data.subscribers.slice().sort(function (a, b) { return +new Date(b.since) - +new Date(a.since); }).slice(0, 6);
+
+      const KPIS = [
+        { title: t('dashboard.kpiSubscribers'), value: UI.fmtCompact(metrics.subscribers), icon: 'users', accent: 'brand', delta: metrics.subscribersDelta },
+        { title: t('dashboard.kpiChurn'), value: metrics.churn + '%', icon: 'trending-down', accent: 'warning', delta: metrics.churnDelta },
+        { title: t('dashboard.kpiHours'), value: UI.fmtCompact(metrics.hoursWatched), icon: 'clock', accent: 'success', delta: metrics.hoursWatchedDelta },
+        { title: t('dashboard.kpiMrr'), value: UI.fmtCurrency(metrics.mrr), icon: 'dollar', accent: 'brand', delta: metrics.mrrDelta },
+      ];
+
+      const topList = top.map(function (tt, i) {
+        const title = Catalog.getTitle(tt.slug);
+        if (!title) return '';
+        return '<li class="flex items-center gap-3"><span class="w-5 text-sm font-bold text-muted">' + (i + 1) + '</span>' +
+          '<img src="' + title.poster + '" alt="' + title.name + '" class="h-12 w-9 rounded object-cover"/>' +
+          '<div class="min-w-0 flex-1"><a href="titulo.html?slug=' + title.slug + '" class="block truncate text-sm font-medium text-heading hover:text-brand-600">' + title.name + '</a>' +
+          '<p class="text-xs text-muted">' + t('dashboard.viewsLabel', { count: UI.fmtNumber(tt.views) }) + '</p></div>' +
+          UI.badge(title.type === 'series' ? t('common.series') : t('common.movie'), 'gray') + '</li>';
+      }).join('');
+
+      const recentList = recent.map(function (s) {
+        const color = s.status === 'active' ? 'success' : s.status === 'paused' ? 'warning' : 'error';
+        return '<li class="flex items-center gap-3">' + UI.avatar(s.avatar, s.name, 'sm') +
+          '<div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-heading">' + s.name + '</p><p class="truncate text-xs text-muted">' + s.email + '</p></div>' +
+          UI.badge(t('plans.names.' + (Data.getPlan(s.planSlug) ? Data.getPlan(s.planSlug).key : 'basic')), color, { dot: true }) + '</li>';
+      }).join('');
+
+      document.getElementById('page').innerHTML =
+        '<header><h1 class="text-2xl font-bold text-heading">' + t('dashboard.title') + '</h1><p class="mt-1 text-sm text-muted">' + t('dashboard.subtitle') + '</p></header>' +
+        '<div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">' + KPIS.map(function (k) { return UI.kpiCard(k); }).join('') + '</div>' +
+        '<div class="mt-4 grid gap-4 lg:grid-cols-3">' +
+        '<div class="surface-card rounded-2xl border p-5 lg:col-span-2"><h3 class="text-base font-semibold text-heading">' + t('dashboard.viewsTitle') + '</h3><p class="mb-2 text-sm text-muted">' + t('dashboard.viewsSubtitle') + '</p><div id="chart-views"></div></div>' +
+        '<div class="surface-card rounded-2xl border p-5"><h3 class="text-base font-semibold text-heading">' + t('dashboard.genreTitle') + '</h3><p class="mb-2 text-sm text-muted">' + t('dashboard.genreSubtitle') + '</p><div id="chart-genre"></div></div></div>' +
+        '<div class="mt-4 grid gap-4 lg:grid-cols-2">' +
+        '<div class="surface-card rounded-2xl border p-5"><h3 class="mb-4 text-base font-semibold text-heading">' + t('dashboard.topTitles') + '</h3><ul class="space-y-3">' + topList + '</ul></div>' +
+        '<div class="surface-card rounded-2xl border p-5"><h3 class="mb-4 text-base font-semibold text-heading">' + t('dashboard.recentSubscribers') + '</h3><ul class="space-y-3">' + recentList + '</ul></div></div>';
+
+      renderCharts();
+    };
+
+    function renderCharts() {
+      if (typeof ApexCharts === 'undefined') return;
+      charts.forEach(function (c) { c.destroy(); });
+      charts = [];
+      const t = UI.t;
+      const dark = UIState.get().darkMode;
+      const baseText = dark ? '#98a2b3' : '#667085';
+      const grid = dark ? '#1f2937' : '#e4e7ec';
+      const common = {
+        chart: { fontFamily: 'Outfit, sans-serif', toolbar: { show: false }, foreColor: baseText },
+        grid: { borderColor: grid, strokeDashArray: 3 },
+        dataLabels: { enabled: false },
+        tooltip: { theme: dark ? 'dark' : 'light' },
+      };
+      const views = Query.viewsSeries();
+      const share = Query.genreShare();
+
+      const vEl = document.getElementById('chart-views');
+      if (vEl) {
+        const c = new ApexCharts(vEl, Object.assign({}, common, {
+          chart: Object.assign({}, common.chart, { type: 'area', height: 320, stacked: false }),
+          series: [{ name: t('dashboard.views'), data: views.map(function (v) { return v.views; }) }, { name: t('dashboard.hours'), data: views.map(function (v) { return v.hours; }) }],
+          xaxis: { categories: views.map(function (v) { return v.label; }) },
+          stroke: { curve: 'smooth', width: 2 },
+          fill: { type: 'gradient', gradient: { opacityFrom: 0.4, opacityTo: 0.05 } },
+          legend: { show: true, position: 'top', horizontalAlign: 'right' },
+          colors: ['#465fff', '#12b76a'],
+        }));
+        c.render(); charts.push(c);
+      }
+      const gEl = document.getElementById('chart-genre');
+      if (gEl) {
+        const c = new ApexCharts(gEl, Object.assign({}, common, {
+          chart: Object.assign({}, common.chart, { type: 'donut', height: 320 }),
+          series: share.map(function (s) { return s.views; }),
+          labels: share.map(function (s) { return t('genres.' + UI.genreKey(s.genre)); }),
+          legend: { position: 'bottom' },
+          plotOptions: { pie: { donut: { size: '68%' } } },
+          colors: ['#465fff', '#7592ff', '#9cb9ff', '#3641f5', '#12b76a', '#f79009', '#f04438', '#0ba5ec'],
+        }));
+        c.render(); charts.push(c);
+      }
+    }
+
+    window.onThemeChange = function () { setTimeout(renderCharts, 50); };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

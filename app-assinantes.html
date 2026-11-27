@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Assinantes — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="app" data-guard="true">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    const STATUSES = ['active', 'paused', 'cancelled'];
+    const state = { plan: '', status: '', page: 1 };
+
+    function filtered() {
+      return Catalog.getSubscribers().filter(function (s) {
+        return (!state.plan || s.planSlug === state.plan) && (!state.status || s.status === state.status);
+      });
+    }
+
+    function filterSelect(label, name, value, options) {
+      const opts = options.map(function (o) { return '<option value="' + o.v + '" ' + (value === o.v ? 'selected' : '') + '>' + label + ': ' + o.l + '</option>'; }).join('');
+      return '<div class="relative"><select data-filter="' + name + '" class="focus-ring h-10 appearance-none rounded-lg border border-themed bg-transparent pl-3 pr-9 text-sm text-body">' + opts + '</select><span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted">' + UI.icon('chevron-down', { size: 16 }) + '</span></div>';
+    }
+
+    function renderTable() {
+      const t = UI.t, rows = filtered();
+      const columns = [
+        { header: t('subscribers.colName'), cell: function (s) { return '<div class="flex items-center gap-3">' + UI.avatar(s.avatar, s.name, 'sm') + '<div><p class="font-medium text-heading">' + s.name + '</p><p class="text-xs text-muted">' + s.email + '</p></div></div>'; } },
+        { header: t('subscribers.colPlan'), cell: function (s) { return UI.badge(t('plans.names.' + (Data.getPlan(s.planSlug) ? Data.getPlan(s.planSlug).key : 'basic')), 'brand'); } },
+        { header: t('subscribers.colStatus'), cell: function (s) { const c = s.status === 'active' ? 'success' : s.status === 'paused' ? 'warning' : 'error'; return UI.badge(t('common.' + s.status), c, { dot: true }); } },
+        { header: t('subscribers.colSince'), cell: function (s) { return '<span class="text-sm text-body">' + UI.fmtDate(s.since) + '</span>'; } },
+        { header: t('subscribers.colHours'), cell: function (s) { return '<span class="text-sm text-body">' + UI.fmtNumber(s.hoursWatched) + 'h</span>'; } },
+      ];
+      const wrap = document.getElementById('tx-table');
+      if (wrap) wrap.innerHTML = UI.dataTable({ columns: columns, rows: rows, pageSize: 10, page: state.page });
+      const total = document.getElementById('tx-total');
+      if (total) total.textContent = t('subscribers.total', { count: rows.length });
+    }
+
+    window.onPageChange = function (p) { state.page = p; renderTable(); };
+
+    window.renderPage = function () {
+      const t = UI.t, plans = Data.plans;
+      document.getElementById('page').innerHTML =
+        '<header><h1 class="text-2xl font-bold text-heading">' + t('subscribers.title') + '</h1><p class="mt-1 text-sm text-muted">' + t('subscribers.subtitle') + '</p></header>' +
+        '<div class="mt-6 flex flex-wrap items-center gap-3">' +
+        filterSelect(t('subscribers.filterPlan'), 'plan', state.plan, [{ v: '', l: t('common.all') }].concat(plans.map(function (p) { return { v: p.slug, l: t('plans.names.' + p.key) }; }))) +
+        filterSelect(t('subscribers.filterStatus'), 'status', state.status, [{ v: '', l: t('common.all') }].concat(STATUSES.map(function (s) { return { v: s, l: t('common.' + s) }; }))) +
+        '<span id="tx-total" class="ml-auto text-sm text-muted"></span></div>' +
+        '<div class="mt-6" id="tx-table"></div>';
+      renderTable();
+    };
+
+    document.addEventListener('change', function (e) {
+      const sel = e.target.closest('[data-filter]');
+      if (sel) { state[sel.getAttribute('data-filter')] = sel.value; state.page = 1; renderTable(); }
+    });
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Cadastrar — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="blank">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    function authShell(title, subtitle, formHtml, footerHtml) {
+      const t = UI.t, demo = Auth.DEMO_CREDENTIALS;
+      return (
+        '<div class="flex min-h-screen">' +
+        '<div class="flex w-full flex-col justify-center px-5 py-10 sm:px-10 lg:w-1/2" style="background-color:var(--tx-body-bg)"><div class="mx-auto w-full max-w-sm">' +
+        '<a href="index.html" class="mb-8 flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white">' + UI.icon('play', { size: 18 }) + '</span><span class="text-lg font-bold text-heading">' + t('brand') + '</span></a>' +
+        '<h1 class="text-2xl font-bold text-heading">' + title + '</h1><p class="mt-1.5 text-sm text-muted">' + subtitle + '</p>' +
+        '<div class="mt-7">' + formHtml + '</div>' + footerHtml +
+        '<div class="mt-6 rounded-lg border border-themed bg-brand-50 px-4 py-3 text-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">' + t('auth.demoHint', { email: demo.email, password: demo.password }) + '</div>' +
+        '<a href="index.html" class="mt-6 inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-body">' + UI.icon('chevron-left', { size: 16 }) + ' ' + t('auth.backHome') + '</a>' +
+        '</div></div>' +
+        '<div class="relative hidden lg:block lg:w-1/2"><img src="https://images.unsplash.com/photo-1609619385002-f40f1df9b7eb?w=1200&h=1600&fit=crop&q=70&auto=format" alt="" class="absolute inset-0 h-full w-full object-cover"/><div class="absolute inset-0 bg-gradient-to-tr from-gray-950/90 via-brand-900/60 to-brand-600/40"></div><div class="absolute bottom-12 left-12 right-12 text-white"><h2 class="text-3xl font-extrabold leading-tight">' + t('footer.tagline') + '</h2></div></div>' +
+        '</div>'
+      );
+    }
+
+    function field(label, name, type, ph) {
+      return '<div class="space-y-1.5"><label class="block text-sm font-medium text-heading">' + label + '</label>' +
+        '<input data-field="' + name + '" type="' + type + '" placeholder="' + ph + '" class="focus-ring w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body"/>' +
+        '<p data-error="' + name + '" class="hidden text-xs text-error-500"></p></div>';
+    }
+
+    window.renderPage = function () {
+      const t = UI.t;
+      const form =
+        '<form data-register class="space-y-4">' +
+        field(t('auth.name'), 'name', 'text', t('auth.namePlaceholder')) +
+        field(t('auth.email'), 'email', 'email', t('auth.emailPlaceholder')) +
+        field(t('auth.password'), 'password', 'password', t('auth.passwordPlaceholder')) +
+        '<button type="submit" data-submit class="h-11 w-full rounded-lg bg-brand-500 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-60">' + t('auth.signUp') + '</button>' +
+        '</form>';
+      const footer = '<p class="mt-5 text-center text-sm text-muted">' + t('auth.hasAccount') + ' <a href="login.html" class="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">' + t('auth.doLogin') + '</a></p>';
+      document.getElementById('page').innerHTML = authShell(t('auth.registerTitle'), t('auth.registerSubtitle'), form, footer);
+    };
+
+    document.addEventListener('submit', async function (e) {
+      const form = e.target.closest('[data-register]');
+      if (!form) return;
+      e.preventDefault();
+      const t = UI.t;
+      const name = form.querySelector('[data-field="name"]').value.trim();
+      const email = form.querySelector('[data-field="email"]').value.trim();
+      const password = form.querySelector('[data-field="password"]').value;
+      let valid = true;
+      const set = function (n, msg) { const el = form.querySelector('[data-error="' + n + '"]'); if (msg) { el.textContent = msg; el.classList.remove('hidden'); valid = false; } else el.classList.add('hidden'); };
+      set('name', name ? '' : t('auth.required'));
+      set('email', /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? '' : (email ? t('auth.invalidEmail') : t('auth.required')));
+      set('password', password.length >= 6 ? '' : (password ? t('auth.minPassword') : t('auth.required')));
+      if (!valid) return;
+      const btn = form.querySelector('[data-submit]');
+      btn.disabled = true; btn.textContent = t('common.loading');
+      const ok = await Auth.register(name, email, password);
+      if (ok) { UIState.notifySuccess(t('auth.welcome', { name: name })); window.location.href = 'app.html'; }
+      else { btn.disabled = false; btn.textContent = t('auth.signUp'); }
+    });
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

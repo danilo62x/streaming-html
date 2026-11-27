@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Planos — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="consumer">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const plans = Data.plans;
+
+      const cards = '<div class="mt-10 grid gap-6 md:grid-cols-3">' + plans.map(function (p) { return UI.planCard(p); }).join('') + '</div>';
+
+      const rows = [
+        { key: 'plans.featureScreens', render: function (p) { return p.screens; } },
+        { key: 'plans.featureQuality', render: function (p) { return p.quality; } },
+        { key: 'plans.featureDownloads', render: function (p) { return p.downloads ? UI.icon('check', { size: 16, className: 'mx-auto text-success-500' }) : '<span class="text-muted">—</span>'; } },
+        { key: 'plans.featureCatalog', render: function () { return UI.icon('check', { size: 16, className: 'mx-auto text-success-500' }); } },
+        { key: 'plans.featureCancel', render: function () { return UI.icon('check', { size: 16, className: 'mx-auto text-success-500' }); } },
+      ];
+      const head = '<tr class="border-b border-themed"><th class="px-5 py-4 text-left font-medium text-muted">' + t('plans.feature') + '</th>' +
+        plans.map(function (p) { return '<th class="px-5 py-4 text-center font-semibold text-heading">' + t('plans.names.' + p.key) + '</th>'; }).join('') + '</tr>';
+      const tbody = rows.map(function (row) {
+        return '<tr class="border-b border-themed last:border-0"><td class="px-5 py-3.5 text-body">' + t(row.key) + '</td>' +
+          plans.map(function (p) { return '<td class="px-5 py-3.5 text-center font-medium text-heading">' + row.render(p) + '</td>'; }).join('') + '</tr>';
+      }).join('') +
+        '<tr><td class="px-5 py-4 text-body">' + t('plans.perMonth') + '</td>' +
+        plans.map(function (p) { return '<td class="px-5 py-4 text-center font-bold text-brand-600 dark:text-brand-400">' + UI.fmtCurrency(p.price) + '</td>'; }).join('') + '</tr>';
+
+      const compare =
+        '<section class="mt-14"><h2 class="mb-4 text-center text-xl font-bold text-heading">' + t('plans.compareTitle') + '</h2>' +
+        '<div class="surface-card overflow-hidden rounded-2xl border"><div class="overflow-x-auto"><table class="w-full text-sm"><thead>' + head + '</thead><tbody>' + tbody + '</tbody></table></div></div></section>';
+
+      const body =
+        '<header class="text-center"><h1 class="text-3xl font-extrabold text-heading sm:text-4xl">' + t('plans.title') + '</h1><p class="mt-2 text-base text-muted">' + t('plans.subtitle') + '</p></header>' +
+        cards + compare;
+
+      document.getElementById('tx-main').innerHTML =
+        '<div class="min-h-screen pb-20 pt-28" style="background-color:var(--tx-body-bg)"><div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">' + body + '</div></div>';
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

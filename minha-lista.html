@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Minha lista — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="consumer">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const titles = Watch.getWatchlist()
+        .map(function (s) { return Catalog.getTitle(s); })
+        .filter(function (tt) { return tt && tt.status === 'published'; });
+
+      const grid = titles.length === 0
+        ? '<div class="rounded-2xl border border-white/10 bg-white/[0.02]">' + UI.emptyState({
+            icon: 'plus', title: t('myList.emptyTitle'), description: t('myList.emptyDesc'),
+            action: '<a href="browse.html" class="inline-flex h-11 items-center rounded-lg bg-brand-500 px-5 text-sm font-medium text-white transition hover:bg-brand-600">' + t('myList.browse') + '</a>',
+          }) + '</div>'
+        : '<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">' + titles.map(function (tt) { return UI.titleCard(tt); }).join('') + '</div>';
+
+      const body =
+        '<header class="mb-6"><h1 class="text-2xl font-bold sm:text-3xl">' + t('myList.title') + '</h1><p class="mt-1 text-sm text-white/60">' + t('myList.subtitle') + '</p></header>' + grid;
+
+      document.getElementById('tx-main').innerHTML =
+        '<div class="min-h-screen bg-gray-950 pb-16 pt-24 text-white"><div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">' + body + '</div></div>';
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

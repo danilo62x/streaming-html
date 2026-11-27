@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Entrar — Streaming</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/st.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body data-shell="blank">
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    const redirect = new URLSearchParams(window.location.search).get('redirect') || 'app.html';
+    let showPw = false;
+
+    function authShell(title, subtitle, formHtml, footerHtml) {
+      const t = UI.t, demo = Auth.DEMO_CREDENTIALS;
+      return (
+        '<div class="flex min-h-screen">' +
+        '<div class="flex w-full flex-col justify-center px-5 py-10 sm:px-10 lg:w-1/2" style="background-color:var(--tx-body-bg)"><div class="mx-auto w-full max-w-sm">' +
+        '<a href="index.html" class="mb-8 flex items-center gap-2.5"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white">' + UI.icon('play', { size: 18 }) + '</span><span class="text-lg font-bold text-heading">' + t('brand') + '</span></a>' +
+        '<h1 class="text-2xl font-bold text-heading">' + title + '</h1><p class="mt-1.5 text-sm text-muted">' + subtitle + '</p>' +
+        '<div class="mt-7">' + formHtml + '</div>' + footerHtml +
+        '<div class="mt-6 rounded-lg border border-themed bg-brand-50 px-4 py-3 text-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">' + t('auth.demoHint', { email: demo.email, password: demo.password }) + '</div>' +
+        '<a href="index.html" class="mt-6 inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-body">' + UI.icon('chevron-left', { size: 16 }) + ' ' + t('auth.backHome') + '</a>' +
+        '</div></div>' +
+        '<div class="relative hidden lg:block lg:w-1/2"><img src="https://images.unsplash.com/photo-1609619385002-f40f1df9b7eb?w=1200&h=1600&fit=crop&q=70&auto=format" alt="" class="absolute inset-0 h-full w-full object-cover"/><div class="absolute inset-0 bg-gradient-to-tr from-gray-950/90 via-brand-900/60 to-brand-600/40"></div><div class="absolute bottom-12 left-12 right-12 text-white"><h2 class="text-3xl font-extrabold leading-tight">' + t('footer.tagline') + '</h2></div></div>' +
+        '</div>'
+      );
+    }
+
+    function field(label, name, type, ph, value, extra) {
+      return '<div class="space-y-1.5">' + (extra ? '<div class="relative">' : '') +
+        '<label class="block text-sm font-medium text-heading">' + label + '</label>' +
+        '<input data-field="' + name + '" type="' + type + '" placeholder="' + ph + '" value="' + (value || '') + '" class="focus-ring w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body"/>' +
+        '<p data-error="' + name + '" class="hidden text-xs text-error-500"></p>' +
+        (extra || '') + (extra ? '</div>' : '') + '</div>';
+    }
+
+    window.renderPage = function () {
+      const t = UI.t, demo = Auth.DEMO_CREDENTIALS;
+      const pwToggle = '<button type="button" data-toggle-pw class="absolute right-3 top-9 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">' + UI.icon(showPw ? 'eye-off' : 'eye', { size: 18 }) + '</button>';
+      const form =
+        '<form data-login class="space-y-4">' +
+        field(t('auth.email'), 'email', 'email', t('auth.emailPlaceholder'), demo.email) +
+        field(t('auth.password'), 'password', showPw ? 'text' : 'password', t('auth.passwordPlaceholder'), demo.password, pwToggle) +
+        '<button type="submit" data-submit class="h-11 w-full rounded-lg bg-brand-500 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-60">' + t('auth.signIn') + '</button>' +
+        '</form>';
+      const footer = '<p class="mt-5 text-center text-sm text-muted">' + t('auth.noAccount') + ' <a href="registro.html" class="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">' + t('auth.createOne') + '</a></p>';
+
+      document.getElementById('page').innerHTML = authShell(t('auth.loginTitle'), t('auth.loginSubtitle'), form, footer);
+    };
+
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-toggle-pw]')) { showPw = !showPw; renderPage(); }
+    });
+
+    document.addEventListener('submit', async function (e) {
+      const form = e.target.closest('[data-login]');
+      if (!form) return;
+      e.preventDefault();
+      const t = UI.t;
+      const email = form.querySelector('[data-field="email"]').value.trim();
+      const password = form.querySelector('[data-field="password"]').value;
+      let valid = true;
+      const emailErr = form.querySelector('[data-error="email"]');
+      const pwErr = form.querySelector('[data-error="password"]');
+      emailErr.classList.add('hidden'); pwErr.classList.add('hidden');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { emailErr.textContent = email ? t('auth.invalidEmail') : t('auth.required'); emailErr.classList.remove('hidden'); valid = false; }
+      if (password.length < 6) { pwErr.textContent = password ? t('auth.minPassword') : t('auth.required'); pwErr.classList.remove('hidden'); valid = false; }
+      if (!valid) return;
+      const btn = form.querySelector('[data-submit]');
+      btn.disabled = true; btn.textContent = t('common.loading');
+      const ok = await Auth.login(email, password);
+      if (ok) { UIState.notifySuccess(t('auth.welcome', { name: email.split('@')[0] })); window.location.href = redirect; }
+      else { btn.disabled = false; btn.textContent = t('auth.signIn'); }
+    });
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>
